@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SERVICE_NAME="${SERVICE_NAME:-portal-tracker}"
+INSTALL_DIR="${INSTALL_DIR:-/home/portal-tracker}"
+SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
+UNIT_DST="$SYSTEMD_DIR/$SERVICE_NAME.service"
+
+SUDO=""
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+  SUDO="sudo"
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+  $SUDO systemctl disable --now "$SERVICE_NAME" 2>/dev/null || true
+  $SUDO rm -f "$UNIT_DST"
+  $SUDO systemctl daemon-reload 2>/dev/null || true
+else
+  $SUDO rm -f "$UNIT_DST"
+fi
+
+$SUDO rm -rf "$INSTALL_DIR"
+
+echo "Uninstalled $SERVICE_NAME and removed $INSTALL_DIR"

@@ -2,20 +2,37 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALL_DIR="/home/portal-tracker"
-SERVICE_SRC="$SCRIPT_DIR/systemd/portal-tracker.service"
-SERVICE_DST="/etc/systemd/system/portal-tracker.service"
+SERVICE_NAME="${SERVICE_NAME:-portal-tracker}"
+INSTALL_DIR="${INSTALL_DIR:-/home/portal-tracker}"
+SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
+PORT="${PORT:-80}"
+PYTHON_BIN="${PYTHON_BIN:-$(command -v python3)}"
+UNIT_SRC="$SCRIPT_DIR/systemd/portal-tracker.service"
+UNIT_DST="$SYSTEMD_DIR/$SERVICE_NAME.service"
+
+if [ -z "$PYTHON_BIN" ] || [ ! -x "$PYTHON_BIN" ]; then
+  echo "Error: python3 not found." >&2
+  exit 1
+fi
 
 SUDO=""
 if [ "${EUID:-$(id -u)}" -ne 0 ]; then
   SUDO="sudo"
 fi
 
-$SUDO mkdir -p "$INSTALL_DIR"
-$SUDO cp "$SCRIPT_DIR/server.py" "$SCRIPT_DIR/index.html" "$SCRIPT_DIR/app.js" "$INSTALL_DIR/"
-$SUDO cp "$SERVICE_SRC" "$SERVICE_DST"
+$SUDO install -d -m 755 "$INSTALL_DIR" "$SYSTEMD_DIR"
+$SUDO install -m 644 "$SCRIPT_DIR/server.py" "$SCRIPT_DIR/index.html" "$SCRIPT_DIR/app.js" "$INSTALL_DIR/"
 
+tmp_unit="$(mktemp)"
+trap 'rm -f "$tmp_unit"' EXIT
+sed \
+  -e "s|^WorkingDirectory=.*|WorkingDirectory=$INSTALL_DIR|" \
+  -e "s|^Environment=TRACKER_PORT=.*|Environment=TRACKER_PORT=$PORT|" \
+  -e "s|^ExecStart=.*|ExecStart=$PYTHON_BIN $INSTALL_DIR/server.py|" \
+  "$UNIT_SRC" > "$tmp_unit"
+
+$SUDO install -m 644 "$tmp_unit" "$UNIT_DST"
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable --now portal-tracker
+$SUDO systemctl enable --now "$SERVICE_NAME"
 
-echo "Installed to $INSTALL_DIR and started portal-tracker.service"
+echo "Installed $SERVICE_NAME to $INSTALL_DIR (port $PORT) and started $UNIT_DST"

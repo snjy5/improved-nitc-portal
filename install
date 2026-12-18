@@ -3,12 +3,18 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICE_NAME="${SERVICE_NAME:-portal-tracker}"
+SERVICE_USER="${SERVICE_USER:-portal-tracker}"
 INSTALL_DIR="${INSTALL_DIR:-/home/portal-tracker}"
 SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
 PORT="${PORT:-80}"
 PYTHON_BIN="${PYTHON_BIN:-$(command -v python3)}"
 UNIT_SRC="$SCRIPT_DIR/systemd/portal-tracker.service"
 UNIT_DST="$SYSTEMD_DIR/$SERVICE_NAME.service"
+
+# Passed through to the service when set in the environment of this script.
+PASSTHROUGH_VARS=(PORTAL_BASE PORTAL_CHECK_URL PORTAL_ALLOWED_HOSTS PORTAL_GATEWAY_MAP
+                  PORTAL_DEVICE_LOGOUT_URL PORTAL_KEEP_SERVER_SESSION TRACKER_REVERIFY_SECONDS)
+# TLS_CERT / TLS_KEY are the paths the service user can read; they map to TRACKER_TLS_CERT / TRACKER_TLS_KEY.
 
 if [ -z "$PYTHON_BIN" ] || [ ! -x "$PYTHON_BIN" ]; then
   echo "Error: python3 not found." >&2
@@ -20,20 +26,57 @@ if [ "${EUID:-$(id -u)}" -ne 0 ]; then
   SUDO="sudo"
 fi
 
-$SUDO install -d -m 755 "$INSTALL_DIR" "$SYSTEMD_DIR"
-$SUDO cp -a "$SCRIPT_DIR/." "$INSTALL_DIR/"
-$SUDO rm -rf "$INSTALL_DIR/.git" "$INSTALL_DIR/__pycache__"
+if [ -n "${TLS_CERT:-}" ] || [ -n "${TLS_KEY:-}" ]; then
+  if [ -z "${TLS_CERT:-}" ] || [ -z "${TLS_KEY:-}" ]; then
+    echo "Error: set both TLS_CERT and TLS_KEY." >&2
+    exit 1
+  fi
+fi
+
+# Run as a dedicated unprivileged user.
+if ! id -u "$SERVICE_USER" >/dev/null 2>&1; then
+  $SUDO useradd --system --home-dir "$INSTALL_DIR" --shell /usr/sbin/nologin "$SERVICE_USER"
+fi
+
+# Copy only what the service needs. An existing sessions.db is left untouched.
+$SUDO install -d -m 750 -o "$SERVICE_USER" -g "$SERVICE_USER" "$INSTALL_DIR"
+$SUDO install -d -m 755 "$SYSTEMD_DIR"
+for file in server.py index.html app.js; do
+  $SUDO install -m 644 -o "$SERVICE_USER" -g "$SERVICE_USER" "$SCRIPT_DIR/$file" "$INSTALL_DIR/$file"
+done
 
 tmp_unit="$(mktemp)"
-trap 'rm -f "$tmp_unit"' EXIT
+tmp_env="$(mktemp)"
+trap 'rm -f "$tmp_unit" "$tmp_env"' EXIT
+
+add_env() {  # name value
+  case "$2" in
+    *\"* | *$'\n'*) echo "Error: $1 must not contain quotes or newlines." >&2; exit 1 ;;
+  esac
+  printf 'Environment="%s=%s"\n' "$1" "$2" >> "$tmp_env"
+}
+for var in "${PASSTHROUGH_VARS[@]}"; do
+  if [ -n "${!var:-}" ]; then add_env "$var" "${!var}"; fi
+done
+if [ -n "${TLS_CERT:-}" ]; then
+  add_env TRACKER_TLS_CERT "$TLS_CERT"
+  add_env TRACKER_TLS_KEY "$TLS_KEY"
+fi
+
 sed \
+  -e "s|^User=.*|User=$SERVICE_USER|" \
+  -e "s|^Group=.*|Group=$SERVICE_USER|" \
   -e "s|^WorkingDirectory=.*|WorkingDirectory=$INSTALL_DIR|" \
   -e "s|^Environment=TRACKER_PORT=.*|Environment=TRACKER_PORT=$PORT|" \
+  -e "s|^Environment=TRACKER_DB=.*|Environment=TRACKER_DB=$INSTALL_DIR/sessions.db|" \
+  -e "s|^ReadWritePaths=.*|ReadWritePaths=$INSTALL_DIR|" \
   -e "s|^ExecStart=.*|ExecStart=$PYTHON_BIN $INSTALL_DIR/server.py|" \
+  -e "/^Environment=TRACKER_DB=/r $tmp_env" \
   "$UNIT_SRC" > "$tmp_unit"
 
 $SUDO install -m 644 "$tmp_unit" "$UNIT_DST"
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable --now "$SERVICE_NAME"
+$SUDO systemctl enable "$SERVICE_NAME"
+$SUDO systemctl restart "$SERVICE_NAME"
 
-echo "Installed $SERVICE_NAME to $INSTALL_DIR (port $PORT) and started $UNIT_DST"
+echo "Installed $SERVICE_NAME to $INSTALL_DIR (port $PORT, user $SERVICE_USER) and started $UNIT_DST"

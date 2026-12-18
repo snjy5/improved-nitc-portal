@@ -5,11 +5,30 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+User=portal-tracker
+Group=portal-tracker
 WorkingDirectory=/home/portal-tracker
 Environment=TRACKER_PORT=80
+Environment=TRACKER_DB=/home/portal-tracker/sessions.db
 ExecStart=/usr/bin/python3 /home/portal-tracker/server.py
 Restart=always
 RestartSec=2
+UMask=0077
+
+# Runs unprivileged; the only capability kept is binding ports below 1024.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/portal-tracker
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# AF_NETLINK lets `ip addr` list local addresses for the startup banner.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

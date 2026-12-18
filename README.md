@@ -14,6 +14,18 @@ A lightweight LAN session tracker and remote-logout dashboard for the campus cap
   - `POST /api/pulse`, `/api/request`, `/api/ack`, `/api/signout`: Manages per-user device state (`Online` / `Offline` after 30s without pulses).
   - Derives each device's logout gateway from its IPv4 subnet (`a.b.c.1:1000/logout?logout`).
 
+## Requirements
+
+- **Python**: Python 3.10+ (uses only the Python standard library; zero `pip` packages required).
+- **Operating System**:
+  - `server.py` runs on any OS with Python 3.
+  - `./install` and `systemd/portal-tracker.service` require Linux with `systemd`.
+- **Network**:
+  - The host running `server.py` must be on the same LAN and able to reach the captive portal gateway (`192.168.40.1:1000` by default).
+  - Client browsers must be able to reach the host on `TRACKER_PORT` (default `8080`, or `80` when installed via `./install`).
+- **Privileges**: Root/`sudo` (or `cap_net_bind_service` on `python3`) is required only if binding to port `80`.
+- **Optional**: `avahi-daemon` on Linux if you want clients on the same subnet to access the tracker via `http://portal.local`.
+
 ## Quick Start (Development)
 
 ```bash

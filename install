@@ -21,7 +21,8 @@ if [ "${EUID:-$(id -u)}" -ne 0 ]; then
 fi
 
 $SUDO install -d -m 755 "$INSTALL_DIR" "$SYSTEMD_DIR"
-$SUDO install -m 644 "$SCRIPT_DIR/server.py" "$SCRIPT_DIR/index.html" "$SCRIPT_DIR/app.js" "$INSTALL_DIR/"
+$SUDO cp -a "$SCRIPT_DIR/." "$INSTALL_DIR/"
+$SUDO rm -rf "$INSTALL_DIR/.git" "$INSTALL_DIR/__pycache__"
 
 tmp_unit="$(mktemp)"
 trap 'rm -f "$tmp_unit"' EXIT

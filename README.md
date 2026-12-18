@@ -1,18 +1,47 @@
-# LAN device dashboard
+# Improved NITC Portal
 
-Run `python3 tracker/server.py` and open a printed LAN address.
-Set TRACKER_TLS_CERT and TRACKER_TLS_KEY to trusted certificate and key
-files before using passwords over a shared LAN. Default port is 8080.
+A lightweight LAN session tracker and remote-logout dashboard for the campus captive portal (`http://192.168.40.1:1000`), built with zero external dependencies (Python standard library + SQLite + vanilla JS).
 
-First sign-in claims a local username. Later visits require the same password.
-Use a dedicated password. SQLite stores a salted scrypt verifier. The app
-does not check college credentials. Earlier LAN profiles are reused.
-Legacy tables remain untouched and may contain sensitive data.
+## Architecture
 
-Each sign-in opens an eight-hour dashboard session. The browser checks in
-every five seconds while running. Offline requests wait until the tab
-returns within that session. Network logout navigates the target browser
-to PORTAL_BASE/logout?logout or PORTAL_DEVICE_LOGOUT_URL. Delivery does
-not confirm network logout.
+- **Frontend (`index.html`, `app.js`)**:
+  - Single sign-in form using your campus portal username and password.
+  - Polls `POST /api/pulse` every **5 seconds** while the tab is open.
+  - **Inverse watchdog**: If 2 consecutive pulses fail (~6–10s), the browser automatically hits the gateway's `/logout?logout` URL and clears the local session.
+  - **Remote logout**: When another device queues a logout (`POST /api/request`), the target tab receives it on `/api/pulse`, acknowledges via `/api/ack`, and navigates to its subnet's gateway `/logout?logout` URL.
+- **Backend (`server.py`, `sessions.db`)**:
+  - `POST /api/signin`: Authenticates against the captive portal (`PORTAL_CHECK_URL` → `magic` token → `login_url`), then stores a salted `scrypt` verifier in `lan_users` and a bearer token in `lan_devices`.
+  - `POST /api/pulse`, `/api/request`, `/api/ack`, `/api/signout`: Manages per-user device state (`Online` / `Offline` after 30s without pulses).
+  - Derives each device's logout gateway from its IPv4 subnet (`a.b.c.1:1000/logout?logout`).
 
-Run `python3 -B -m unittest tracker.test_server` and `node tracker/test_watch.cjs`.
+## Quick Start (Development)
+
+```bash
+python3 server.py
+```
+
+Environment variables:
+- `TRACKER_HOST` (default: `0.0.0.0`)
+- `TRACKER_PORT` (default: `8080`)
+- `TRACKER_DB` (default: `./sessions.db`)
+- `PORTAL_BASE` (default: `http://192.168.40.1:1000`)
+- `PORTAL_CHECK_URL` (default: `http://detectportal.firefox.com/canonical.html`)
+- `PORTAL_DEVICE_LOGOUT_URL` (optional override for the logout URL)
+
+## Deployment (`systemd`)
+
+Run `./install` to copy the project to `/home/portal-tracker` and enable `portal-tracker.service` on port `80`:
+
+```bash
+./install
+```
+
+Configurable via environment variables:
+```bash
+PORT=8080 INSTALL_DIR=/srv/portal SERVICE_NAME=portal-tracker ./install
+```
+
+## Known Limitations
+
+- **Tab must stay open**: Browser JavaScript is paused/stopped when a tab is closed or backgrounded on mobile, so remote logout only executes while the tab is active.
+- **mDNS (`.local`)**: Avahi broadcasts `portal.local` only within the same LAN/Wi-Fi subnet.

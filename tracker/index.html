@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Device dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f7;color:#16343d;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px}
+main{width:min(100%,660px)}
+section,form{margin:auto;background:white;border:1px solid #dde6e8;border-radius:18px;padding:clamp(22px,5vw,38px);box-shadow:0 10px 38px #16343d0a}
+form{max-width:390px}
+h1{margin:0 0 22px;font-size:26px;overflow-wrap:anywhere}
+label{display:block;margin-bottom:18px;font-weight:600}
+input,button{font:inherit;border-radius:9px;padding:12px 15px}
+input{margin-top:6px;width:100%;border:1px solid #aebfc4}
+button{background:#09695e;color:white;border:none;cursor:pointer;font-weight:600}
+form button{width:100%}
+button:disabled{opacity:.6;cursor:wait}
+article{border-top:1px solid #dde6e8;margin-top:20px;padding-top:18px;overflow-wrap:anywhere}
+p{color:#48626a;margin:6px 0}
+.danger{color:#943526;background:#fff0ee;margin-top:8px}
+#notice{text-align:center;color:#992c22}
+</style>
+<main>
+<form id="login" method="post">
+<h1>Sign in</h1>
+<label>Username<input id="username" name="username" autocomplete="username" maxlength="100" required></label>
+<label>Password<input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+<button id="submit" type="submit">Sign in</button>
+</form>
+<section id="dashboard" hidden>
+<h1 id="who">My devices</h1>
+<button id="signout">Sign out</button>
+<div id="list"></div>
+</section>
+<p id="notice" role="alert"></p>
+</main>
+<script src="/app.js"></script>
+</html>

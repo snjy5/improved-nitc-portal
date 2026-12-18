@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite*
+.session_key
+creds.txt
+history*.txt

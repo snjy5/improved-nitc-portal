@@ -56,4 +56,5 @@ PORT=8080 INSTALL_DIR=/srv/portal SERVICE_NAME=portal-tracker ./install
 ## Known Limitations
 
 - **Tab must stay open**: Browser JavaScript is paused/stopped when a tab is closed or backgrounded on mobile, so remote logout only executes while the tab is active.
+- **Orphaned gateway sessions**: If a client closes the browser or disconnects from the network without signing out, `server.py` marks the device `Offline` after 30s, but cannot force-logout that device's IP on the gateway—it stays active on the gateway until the gateway's own idle/keepalive timeout expires.
 - **mDNS (`.local`)**: Avahi broadcasts `portal.local` only within the same LAN/Wi-Fi subnet.

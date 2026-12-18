@@ -2,6 +2,8 @@
 
 A lightweight LAN session tracker and remote-logout dashboard for the campus captive portal (`http://192.168.40.1:1000`), built with zero external dependencies (Python standard library + SQLite + vanilla JS).
 
+**Core feature**: Remotely log out any active device by queuing a logout command on the server (`POST /api/request`)—the target client picks it up on `/api/pulse`, acknowledges via `POST /api/ack`, and executes `/logout?logout` against its subnet's gateway without needing the original `magic` key.
+
 ## Architecture
 
 - **Frontend (`index.html`, `app.js`)**:

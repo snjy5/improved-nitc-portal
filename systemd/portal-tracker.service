@@ -1,0 +1,15 @@
+[Unit]
+Description=Portal Session Tracker
+After=network-online.target avahi-daemon.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/portal-tracker
+Environment=TRACKER_PORT=80
+ExecStart=/usr/bin/python3 /home/portal-tracker/server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

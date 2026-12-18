@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INSTALL_DIR="/home/portal-tracker"
+SERVICE_SRC="$SCRIPT_DIR/systemd/portal-tracker.service"
+SERVICE_DST="/etc/systemd/system/portal-tracker.service"
+
+SUDO=""
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+  SUDO="sudo"
+fi
+
+$SUDO mkdir -p "$INSTALL_DIR"
+$SUDO cp "$SCRIPT_DIR/server.py" "$SCRIPT_DIR/index.html" "$SCRIPT_DIR/app.js" "$INSTALL_DIR/"
+$SUDO cp "$SERVICE_SRC" "$SERVICE_DST"
+
+$SUDO systemctl daemon-reload
+$SUDO systemctl enable --now portal-tracker
+
+echo "Installed to $INSTALL_DIR and started portal-tracker.service"
